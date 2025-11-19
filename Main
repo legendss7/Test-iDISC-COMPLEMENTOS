@@ -1,0 +1,418 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+# =========================
+# CONFIGURACIÓN GENERAL
+# =========================
+st.set_page_config(
+    page_title="Test IDisc + Preferencias Cerebrales",
+    page_icon="🧠",
+    layout="wide"
+)
+
+# =========================
+# ESTILOS BÁSICOS
+# =========================
+st.markdown(
+    """
+    <style>
+    .big-title {
+        font-size: 32px;
+        font-weight: 700;
+        margin-bottom: 0.25rem;
+    }
+    .subtitle {
+        font-size: 16px;
+        color: #666666;
+        margin-bottom: 1.5rem;
+    }
+    .section-title {
+        font-size: 22px;
+        font-weight: 600;
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+    }
+    .caption {
+        font-size: 13px;
+        color: #777777;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+# =========================
+# DATOS DEL CUESTIONARIO
+# =========================
+
+# Preguntas IDisc
+questions_disc = [
+    # D - Dominancia
+    {"text": "Me gusta tomar decisiones rápidas, incluso con información limitada.", "factor": "D"},
+    {"text": "Me siento cómodo asumiendo el liderazgo en situaciones complejas.", "factor": "D"},
+    {"text": "No me incomoda el conflicto si es necesario para lograr resultados.", "factor": "D"},
+    {"text": "Soy competitivo y me motiva superar metas exigentes.", "factor": "D"},
+    {"text": "Prefiero ir directo al punto, sin rodeos ni demasiados detalles.", "factor": "D"},
+
+    # I - Influencia
+    {"text": "Disfruto convencer a otras personas y presentar ideas en público.", "factor": "I"},
+    {"text": "Me energiza trabajar rodeado de gente y conversar con el equipo.", "factor": "I"},
+    {"text": "Suelo ser optimista y contagiar entusiasmo en los demás.", "factor": "I"},
+    {"text": "Me importa causar una buena impresión y ser bien recibido socialmente.", "factor": "I"},
+    {"text": "Me es fácil hacer nuevos contactos y relacionarme con desconocidos.", "factor": "I"},
+
+    # S - Estabilidad
+    {"text": "Prefiero entornos de trabajo predecibles y sin demasiados cambios bruscos.", "factor": "S"},
+    {"text": "Soy paciente y mantengo la calma incluso bajo presión.", "factor": "S"},
+    {"text": "Me preocupa que los demás se sientan apoyados y escuchados.", "factor": "S"},
+    {"text": "Me gusta mantener rutinas claras y seguir un ritmo constante.", "factor": "S"},
+    {"text": "Pienso bien las cosas antes de cambiar una decisión importante.", "factor": "S"},
+
+    # C - Cumplimiento / Consciencia
+    {"text": "Reviso los detalles y las instrucciones antes de entregar un trabajo.", "factor": "C"},
+    {"text": "Me gusta que existan reglas claras, procedimientos y estándares definidos.", "factor": "C"},
+    {"text": "Analizo la información con cuidado antes de tomar una decisión.", "factor": "C"},
+    {"text": "Me incomoda cometer errores por falta de precisión o rigurosidad.", "factor": "C"},
+    {"text": "Prefiero tener datos y evidencias objetivas antes de opinar.", "factor": "C"},
+]
+
+# Preguntas Preferencias Cerebrales (4 cuadrantes, puedes ajustarlos a tu modelo)
+# AL: Analítico-Lógico    (racional, datos, análisis)
+# PO: Práctico-Organizacional (estructura, planificación, orden)
+# RE: Relacional-Emocional (personas, empatía, colaboración)
+# IC: Intuitivo-Creativo   (innovación, ideas, visión global)
+questions_brain = [
+    # Analítico-Lógico (AL)
+    {"text": "Me gusta trabajar con datos, números y análisis cuantitativos.", "factor": "AL"},
+    {"text": "Disfruto resolver problemas lógicos o técnicos de forma estructurada.", "factor": "AL"},
+    {"text": "Cuando debo decidir, doy más peso a la evidencia objetiva que a la intuición.", "factor": "AL"},
+
+    # Práctico-Organizacional (PO)
+    {"text": "Me gusta planificar, organizar tareas y mantener el orden en mi trabajo.", "factor": "PO"},
+    {"text": "Suelo crear listas, cronogramas o checklists para asegurar el cumplimiento de plazos.", "factor": "PO"},
+    {"text": "Me siento cómodo siguiendo procesos, protocolos e instrucciones claras.", "factor": "PO"},
+
+    # Relacional-Emocional (RE)
+    {"text": "Me interesa comprender cómo se sienten los demás y cuidar el clima de equipo.", "factor": "RE"},
+    {"text": "Suelo adaptar mi forma de comunicar según la persona que tengo enfrente.", "factor": "RE"},
+    {"text": "Me resulta importante mantener relaciones de confianza y apoyo mutuo.", "factor": "RE"},
+
+    # Intuitivo-Creativo (IC)
+    {"text": "Disfruto imaginar nuevas ideas, alternativas y formas diferentes de hacer las cosas.", "factor": "IC"},
+    {"text": "Me atraen los proyectos innovadores, con espacio para experimentar.", "factor": "IC"},
+    {"text": "A menudo conecto ideas de distintos ámbitos para generar soluciones originales.", "factor": "IC"},
+]
+
+likert_labels = [
+    "1 - Totalmente en desacuerdo",
+    "2 - En desacuerdo",
+    "3 - Ni de acuerdo ni en desacuerdo",
+    "4 - De acuerdo",
+    "5 - Totalmente de acuerdo",
+]
+
+# =========================
+# SIDEBAR (NAVEGACIÓN)
+# =========================
+st.sidebar.title("🧠 Test IDisc + Cerebrales")
+st.sidebar.markdown(
+    """
+    Este módulo combina:
+    
+    - Modelo **IDisc** (Dominancia, Influencia, Estabilidad, Cumplimiento).
+    - **Preferencias Cerebrales** (Analítico, Práctico, Relacional, Creativo).
+    """
+)
+
+page = st.sidebar.radio(
+    "Navegación",
+    ["Introducción", "Cuestionario", "Resultados"],
+    index=0
+)
+
+# =========================
+# INTRODUCCIÓN
+# =========================
+if page == "Introducción":
+    st.markdown('<div class="big-title">Test IDisc + Preferencias Cerebrales</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="subtitle">Versión para Streamlit, diseñada para procesos de selección, desarrollo de carrera y coaching.</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2 = st.columns([1.3, 1])
+    with col1:
+        st.markdown("### ¿Qué mide este test?")
+        st.write(
+            """
+            **IDisc** evalúa cuatro grandes estilos conductuales:
+
+            - **D – Dominancia:** enfoque en resultados, decisión y desafío.
+            - **I – Influencia:** comunicación, persuasión y sociabilidad.
+            - **S – Estabilidad:** calma, cooperación y consistencia.
+            - **C – Cumplimiento:** precisión, calidad y orientación a normas.
+
+            Las **Preferencias Cerebrales** complementan este perfil, mostrando cómo tiendes a procesar la información:
+
+            - **AL – Analítico-Lógico:** datos, evidencia, razonamiento.
+            - **PO – Práctico-Organizacional:** orden, estructura, planificación.
+            - **RE – Relacional-Emocional:** personas, empatía, vínculos.
+            - **IC – Intuitivo-Creativo:** ideas, innovación, visión global.
+            """
+        )
+
+    with col2:
+        st.markdown("### Instrucciones")
+        st.write(
+            """
+            - Responde **todas** las afirmaciones.
+            - No hay respuestas buenas o malas.
+            - Contesta según **cómo eres habitualmente**, no como te gustaría ser.
+            - Escala de respuesta de 1 (Totalmente en desacuerdo) a 5 (Totalmente de acuerdo).
+            """
+        )
+        st.info(
+            "Este test es una herramienta orientativa. Para uso profesional, "
+            "puede complementarse con entrevista, otros instrumentos y criterios psicométricos formales."
+        )
+
+    st.markdown("---")
+    st.markdown(
+        """
+        #### Siguiente paso  
+        Utiliza el menú lateral y ve a **“Cuestionario”** para comenzar a responder.
+        """
+    )
+
+# =========================
+# CUESTIONARIO
+# =========================
+elif page == "Cuestionario":
+    st.markdown('<div class="big-title">Cuestionario</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="subtitle">Responde todas las afirmaciones para calcular tu perfil IDisc y tus preferencias cerebrales.</div>',
+        unsafe_allow_html=True
+    )
+
+    total_items = len(questions_disc) + len(questions_brain)
+    st.markdown(f"**Total de ítems:** {total_items} (20 IDisc + 12 Cerebrales)")
+
+    with st.form("form_disc_cerebrales"):
+        st.markdown('<div class="section-title">Bloque I – Estilos IDisc</div>', unsafe_allow_html=True)
+        st.markdown('<span class="caption">Evalúa tu estilo conductual en contexto laboral.</span>', unsafe_allow_html=True)
+
+        for i, q in enumerate(questions_disc):
+            st.radio(
+                f"{i+1}. {q['text']}",
+                likert_labels,
+                key=f"disc_{i}",
+                horizontal=True
+            )
+
+        st.markdown("---")
+        st.markdown('<div class="section-title">Bloque II – Preferencias Cerebrales</div>', unsafe_allow_html=True)
+        st.markdown('<span class="caption">Evalúa cómo tiendes a procesar la información y tomar decisiones.</span>', unsafe_allow_html=True)
+
+        for j, q in enumerate(questions_brain):
+            st.radio(
+                f"{len(questions_disc) + j + 1}. {q['text']}",
+                likert_labels,
+                key=f"brain_{j}",
+                horizontal=True
+            )
+
+        submitted = st.form_submit_button("Calcular resultados")
+
+    if submitted:
+        st.session_state["test_completed"] = True
+        st.success("✅ Respuestas guardadas. Ve a la pestaña **Resultados** en el menú lateral.")
+
+# =========================
+# RESULTADOS
+# =========================
+elif page == "Resultados":
+    st.markdown('<div class="big-title">Resultados del Test</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="subtitle">Resumen gráfico y descriptivo de tu perfil IDisc y tus preferencias cerebrales.</div>',
+        unsafe_allow_html=True
+    )
+
+    if not st.session_state.get("test_completed", False):
+        st.warning("Aún no has completado el cuestionario. Ve a **“Cuestionario”** y responde todas las afirmaciones.")
+    else:
+        # Cálculo de puntajes IDisc
+        scores_disc = {"D": 0, "I": 0, "S": 0, "C": 0}
+        counts_disc = {"D": 0, "I": 0, "S": 0, "C": 0}
+
+        for i, q in enumerate(questions_disc):
+            answer_label = st.session_state.get(f"disc_{i}")
+            value = likert_labels.index(answer_label) + 1  # 1 a 5
+            scores_disc[q["factor"]] += value
+            counts_disc[q["factor"]] += 1
+
+        # Media por factor
+        avg_disc = {k: scores_disc[k] / counts_disc[k] for k in scores_disc}
+
+        # Cálculo de puntajes Cerebrales
+        scores_brain = {"AL": 0, "PO": 0, "RE": 0, "IC": 0}
+        counts_brain = {"AL": 0, "PO": 0, "RE": 0, "IC": 0}
+
+        for j, q in enumerate(questions_brain):
+            answer_label = st.session_state.get(f"brain_{j}")
+            value = likert_labels.index(answer_label) + 1
+            scores_brain[q["factor"]] += value
+            counts_brain[q["factor"]] += 1
+
+        avg_brain = {k: scores_brain[k] / counts_brain[k] for k in scores_brain}
+
+        # DataFrames para gráficos
+        df_disc = pd.DataFrame({
+            "Estilo": ["Dominancia (D)", "Influencia (I)", "Estabilidad (S)", "Cumplimiento (C)"],
+            "Código": ["D", "I", "S", "C"],
+            "Puntaje promedio": [avg_disc["D"], avg_disc["I"], avg_disc["S"], avg_disc["C"]],
+        })
+
+        df_brain = pd.DataFrame({
+            "Preferencia": [
+                "Analítico-Lógico (AL)",
+                "Práctico-Organizacional (PO)",
+                "Relacional-Emocional (RE)",
+                "Intuitivo-Creativo (IC)"
+            ],
+            "Código": ["AL", "PO", "RE", "IC"],
+            "Puntaje promedio": [
+                avg_brain["AL"],
+                avg_brain["PO"],
+                avg_brain["RE"],
+                avg_brain["IC"],
+            ],
+        })
+
+        # Estilo predominante
+        main_disc_code = max(avg_disc, key=avg_disc.get)
+        main_brain_code = max(avg_brain, key=avg_brain.get)
+
+        # Mapas para descripciones
+        disc_descriptions = {
+            "D": "Orientado a resultados, directo, decidido, le gusta el desafío.",
+            "I": "Comunicativo, sociable, persuasivo, genera redes y entusiasmo.",
+            "S": "Calmo, cooperador, estable, busca armonía y soporte al equipo.",
+            "C": "Detallista, preciso, analítico, valora estándares y calidad."
+        }
+
+        brain_descriptions = {
+            "AL": "Prefieres decisiones basadas en datos, análisis y lógica.",
+            "PO": "Te orientas a la organización, la planificación y el control.",
+            "RE": "Das prioridad a las personas, relaciones y clima emocional.",
+            "IC": "Te movilizan la innovación, las ideas nuevas y la visión global."
+        }
+
+        # =========================
+        # BLOQUE RESUMEN
+        # =========================
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("### Perfil IDisc predominante")
+            st.write(f"**Estilo principal:** {main_disc_code}")
+            st.info(disc_descriptions[main_disc_code])
+
+        with col2:
+            st.markdown("### Preferencia cerebral predominante")
+            st.write(f"**Preferencia principal:** {main_brain_code}")
+            st.info(brain_descriptions[main_brain_code])
+
+        st.markdown("---")
+
+        # =========================
+        # GRÁFICOS
+        # =========================
+        col_g1, col_g2 = st.columns(2)
+
+        with col_g1:
+            st.markdown("#### Distribución de estilos IDisc")
+            fig_disc = px.bar(
+                df_disc,
+                x="Estilo",
+                y="Puntaje promedio",
+                text="Puntaje promedio",
+            )
+            fig_disc.update_traces(texttemplate="%{text:.2f}", textposition="outside")
+            fig_disc.update_layout(yaxis_range=[0, 5.5])
+            st.plotly_chart(fig_disc, use_container_width=True)
+
+        with col_g2:
+            st.markdown("#### Distribución de preferencias cerebrales")
+            fig_brain = px.bar(
+                df_brain,
+                x="Preferencia",
+                y="Puntaje promedio",
+                text="Puntaje promedio",
+            )
+            fig_brain.update_traces(texttemplate="%{text:.2f}", textposition="outside")
+            fig_brain.update_layout(yaxis_range=[0, 5.5])
+            st.plotly_chart(fig_brain, use_container_width=True)
+
+        st.markdown("---")
+
+        # =========================
+        # INTERPRETACIÓN COMBINADA
+        # =========================
+        st.markdown("### Interpretación combinada (IDisc + Cerebrales)")
+        st.write(
+            """
+            A nivel de **orientación conductual (IDisc)** y de **preferencia de procesamiento cerebral**, esta combinación 
+            entrega claves sobre:
+            
+            - El **estilo de liderazgo** y toma de decisiones.
+            - La forma en que te relacionas con otras personas.
+            - Cómo planificas, analizas y ejecutas tus tareas.
+            - Qué tipo de roles o contextos pueden potenciar mejor tu desempeño.
+            """
+        )
+
+        st.markdown("#### Lectura sugerida según tu combinación principal")
+
+        combo_text = ""
+
+        # Ejemplos de combinaciones (puedes extender esto con más casos)
+        if main_disc_code == "D" and main_brain_code == "AL":
+            combo_text = (
+                "Perfil orientado a resultados con fuerte énfasis en el análisis lógico. "
+                "Sueles tomar decisiones rápidas, pero basadas en datos y evidencia. "
+                "Ideal para roles de dirección, mejora de procesos, finanzas, operaciones o estrategia."
+            )
+        elif main_disc_code == "D" and main_brain_code == "IC":
+            combo_text = (
+                "Perfil de liderazgo innovador: te mueven los desafíos y las ideas nuevas. "
+                "Te acomoda impulsar cambios, proyectos transformacionales y emprendimientos."
+            )
+        elif main_disc_code == "I" and main_brain_code == "RE":
+            combo_text = (
+                "Perfil altamente relacional y comunicativo. Destacas en contextos donde la influencia, "
+                "la negociación y el trabajo colaborativo son clave (comercial, RRHH, capacitación, etc.)."
+            )
+        elif main_disc_code == "S" and main_brain_code == "PO":
+            combo_text = (
+                "Perfil estable y organizado. Sueles ser un pilar de soporte en equipos, "
+                "con foco en la continuidad, el orden y la confiabilidad operacional."
+            )
+        elif main_disc_code == "C" and main_brain_code == "AL":
+            combo_text = (
+                "Perfil analítico y orientado a la calidad. Cuidas los detalles, las normas y el rigor técnico. "
+                "Muy adecuado para roles de control, auditoría, análisis de datos o cumplimiento."
+            )
+        else:
+            combo_text = (
+                "Tu combinación sugiere un equilibrio particular entre tu estilo conductual y tu forma de pensar. "
+                "Puedes profundizar este perfil cruzando tus puntajes altos en IDisc con tus puntajes altos en "
+                "Preferencias Cerebrales para diseñar mejores roles, tareas y contextos de trabajo."
+            )
+
+        st.success(combo_text)
+
+        st.markdown("---")
+        st.caption(
+            "Nota: Este instrumento es orientativo. Para uso como test psicométrico formal, "
+            "debería ajustarse a estándares de validación, baremos y criterios técnicos propios de la psicometría."
+        )
